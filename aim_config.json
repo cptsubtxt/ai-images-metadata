@@ -1,6 +1,10 @@
 {
-    "model": "llava",
+    "model": "gemma4:e4b",
     "keyword_count": 5,
     "temperature": 0.5,
-    "tone": "concise, professional"
+    "tone": "knapp, sachlich",
+    "language": "de",
+    "thinking": false,
+    "max_image_size": 1280,
+    "exiftool_path": "/opt/homebrew/bin/exiftool"
 }

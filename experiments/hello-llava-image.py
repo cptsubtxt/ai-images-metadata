@@ -4,7 +4,7 @@ response = ollama.chat(
     model="llava",
     messages=[
         {"role": "user", 
-         "content": "Your are a photo journalist, describe the image", 
+         "content": "You are a photo journalist, describe the image", 
          "images": ["test-image.jpg"]}
     ],
 )
