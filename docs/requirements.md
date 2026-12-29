@@ -44,8 +44,8 @@ Erster Schritt: lokale Ausführung mit Ollama sowie Anbindung an darktable und X
 |---|---|---|
 | F11 | Kommandozeile für einzelnes Bild oder Ordner, ohne darktable nutzbar | erfüllt (Ordner nicht rekursiv) |
 | F12 | Maschinenlesbare Ausgabe (`--json`), eine Zeile pro Bild auf stdout | erfüllt |
-| F13 | darktable: Auslösung beim Export als JPEG | ungeprüft: Aufruf lief am 2026-12-27, produktive Datei ist derzeit falsch konfiguriert |
-| F14 | darktable: Titel, Beschreibung und Tags am Originalbild in der Datenbank | ungeprüft: erster Lauf scheiterte am JSON-Parsing, Fix nur in der Repo-Kopie |
+| F13 | darktable: Auslösung beim Export als JPEG, fertige JPGs im gewählten Zielordner | erfüllt: am 2026-12-29 über die Oberfläche in darktable 5.6 bestätigt (macOS) |
+| F14 | darktable: Titel, Beschreibung und Tags am Originalbild in der Datenbank | teilweise geprüft: Werte kommen im Lua-Script richtig an, in einer echten Bibliothek noch nicht geprüft |
 | F15 | XnView: Anbindung | offen: im Repo und in der XnView-Konfiguration nichts vorhanden |
 
 ## Nichtfunktionale Anforderungen
@@ -58,6 +58,7 @@ Erster Schritt: lokale Ausführung mit Ollama sowie Anbindung an darktable und X
 | N4 | Fehler sind für Aufrufer erkennbar | offen: Exit-Code ist auch bei Fehlern 0 |
 | N5 | Oberfläche von darktable bleibt bedienbar | offen: Export blockiert, bis das Modell fertig ist |
 | N6 | Automatisierte Tests | teilweise: Antwort-Zerlegung und Bewertung, nicht das Schreiben |
+| N7 | Einfache Einrichtung unter macOS und Windows | macOS erfüllt über `install.py`; Windows gebaut, aber nicht auf einem echten Windows getestet |
 
 Zur Laufzeit gibt es noch kein Ziel. Gemessen sind rund 8 s pro Bild mit `gemma4:e4b` und 1280 Pixeln, dazu einmalig das Laden des Modells (ein Lauf mit einem Bild dauerte 43 s).
 

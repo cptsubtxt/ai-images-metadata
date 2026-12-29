@@ -2,6 +2,7 @@ import os
 import argparse
 import json
 import re
+import shutil
 from exiftool import ExifToolHelper
 import logging
 from datetime import datetime
@@ -215,7 +216,8 @@ def process_image(image_path, config, results_file, report_only=False, json_outp
             logging.info(f"Generated Keywords: {lstkeywords}")
 
             if not report_only:
-                with ExifToolHelper(executable=config.get("exiftool_path")) as et:
+                # UTF-8 explicitly: Windows would otherwise use its local code page and break umlauts
+                with ExifToolHelper(executable=config.get("exiftool_path"), encoding="utf-8") as et:
                     metadata = {
                         "IPTC:Headline": headline,
                         "XMP-dc:Title": headline,
@@ -225,7 +227,7 @@ def process_image(image_path, config, results_file, report_only=False, json_outp
                         "IPTC:Keywords": lstkeywords,
                         "XMP-dc:Subject": lstkeywords,
                     }
-                    et.set_tags(image_path, metadata, params=["-overwrite_original"])
+                    et.set_tags(image_path, metadata, params=["-charset", "filename=utf8", "-overwrite_original"])
                     logging.info(f"Successfully wrote metadata to: {os.path.basename(image_path)}")
             else:
                 logging.info(f"Report-only mode: Skipped writing metadata to {os.path.basename(image_path)}")
@@ -255,6 +257,35 @@ def process_image(image_path, config, results_file, report_only=False, json_outp
         results_file.write("-" * 50 + "\n")  # Separator for readability
 
 
+def move_image(image_path, target_dir):
+    """Moves an image into target_dir without overwriting; adds _01, _02, ... if the name is taken. Returns the new path."""
+    if not os.path.isdir(target_dir):
+        raise FileNotFoundError(f"Target folder does not exist: {target_dir}")
+    stem, ext = os.path.splitext(os.path.basename(image_path))
+    target = os.path.join(target_dir, stem + ext)
+    number = 0
+    while os.path.exists(target):
+        if os.path.samefile(image_path, target):
+            return target  # already there
+        number += 1
+        target = os.path.join(target_dir, f"{stem}_{number:02d}{ext}")
+    shutil.move(image_path, target)
+    return target
+
+
+def handle_image(image_path, config, results_file, args):
+    """Processes one image and moves it if requested, even when the model gave no answer."""
+    process_image(image_path, config, results_file, args.report_only, args.json)
+    if args.move_to:
+        try:
+            target = move_image(image_path, args.move_to)
+            logging.info(f"Moved image to: {target}")
+            if args.json:
+                print(json.dumps({"moved_to": target}), flush=True)
+        except OSError as e:
+            logging.error(f"Could not move {image_path}: {e}")
+
+
 def main():
     """Main function to process images."""
     logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -266,7 +297,12 @@ def main():
     parser.add_argument("--json", action="store_true",
                          help="Print one JSON object per line to stdout with path/headline/description/keywords. "
                               "Used for scripting, e.g. a darktable Lua export-storage integration.")
+    parser.add_argument("--move-to", metavar="DIR",
+                         help="Move each image into this existing folder afterwards, never overwriting files. "
+                              "With --json, prints a second line with moved_to.")
     args = parser.parse_args()
+    if args.move_to and args.report_only:
+        parser.error("--move-to cannot be combined with --report-only")
 
     config = load_config()
     processed_image_count = 0
@@ -283,7 +319,7 @@ def main():
 
         if os.path.isfile(args.path):
             if args.path.lower().endswith(('.jpg', '.jpeg')):
-                process_image(args.path, config, results_file, args.report_only, args.json)
+                handle_image(args.path, config, results_file, args)
                 processed_image_count += 1
             else:
                 logging.warning(f"Provided file '{args.path}' is not a JPEG image. Skipping.")
@@ -292,7 +328,7 @@ def main():
             for filename in os.listdir(args.path):
                 if filename.lower().endswith(('.jpg', '.jpeg')):
                     image_path = os.path.join(args.path, filename)
-                    process_image(image_path, config, results_file, args.report_only, args.json)
+                    handle_image(image_path, config, results_file, args)
                     processed_image_count += 1
                 else:
                     logging.info(f"Skipping non-JPEG file: {filename}")

@@ -29,6 +29,7 @@ flowchart LR
 | `darktable/ai_metadata_storage.lua` | Repo-Kopie des Export-Storage, Pfade sind Platzhalter |
 | Ollama | führt das Vision-Modell lokal aus |
 | exiftool | schreibt die Metadaten |
+| `install.py` | richtet Umgebung, Modell, Config und darktable ein |
 | `evaluation/evaluate.py` | misst die Qualität anhand der Soll-Werte, nutzt Prompt, Modellaufruf und Zerlegung aus `aim.py` |
 | `tests/` | Unit-Tests für Zerlegung und Bewertung |
 | `experiments/` | frühe Versuche, nicht Teil des Ablaufs |
@@ -61,7 +62,9 @@ Geschrieben wird mit `-overwrite_original`: keine Sicherungskopie, vorhandene We
 {"path": "bild.jpg", "headline": "…", "description": "…", "keywords": ["…"]}
 ```
 
-Antwortet das Modell nicht, fehlt die Zeile für dieses Bild. Der Exit-Code bleibt 0.
+Mit `--move-to <ordner>` wird jedes Bild danach in diesen vorhandenen Ordner verschoben, ohne Dateien zu überschreiben. Zusammen mit `--json` folgt dann eine zweite Zeile: `{"moved_to": "…"}`. Mit `--report-only` ist die Option nicht kombinierbar.
+
+Antwortet das Modell nicht, fehlt die Metadaten-Zeile für dieses Bild. Der Exit-Code bleibt 0.
 
 ### Konfiguration
 
@@ -82,11 +85,15 @@ Der feste exiftool-Pfad ist nötig, weil darktable beim Start aus dem Finder den
 
 ## darktable-Integration
 
-Das Lua-Script registriert ein Export-Ziel für JPEG. Je Bild startet es `aim.py --json` über `io.popen`, nimmt die erste Zeile, die mit `{` beginnt, und überträgt Titel, Beschreibung und Tags auf das Originalbild in der Datenbank. JSON wird mit `lib/dkjson` aus den darktable-Lua-Scripts gelesen.
+Das Lua-Script registriert ein Export-Ziel für JPEG. darktable legt das JPEG im temporären Ordner ab. Je Bild startet das Script `aim.py --json --move-to <Zielordner>` über `io.popen`, liest die Zeilen, die mit `{` beginnen, und überträgt Titel, Beschreibung und Tags auf das Originalbild in der Datenbank. Die JSON-Zeile liest es selbst, weitere Lua-Bibliotheken sind nicht nötig. Unter Windows läuft der Aufruf über eine kurzlebige Batchdatei, damit Umlaute in Pfaden erhalten bleiben (nicht auf Windows getestet).
 
-Die produktive Datei liegt unter `~/.config/darktable/lua/cptcapture-lua-scripts/ai_metadata_storage.lua` und wird in `luarc` geladen. Sie wird von Hand mit der Repo-Kopie abgeglichen.
+Den Zielordner wählt der Nutzer im Exportmodul, gespeichert in den darktable-Einstellungen (`ai_metadata/target_dir`). Ohne Zielordner bricht der Export ab, bevor Bilder berechnet werden. Das Verschieben übernimmt `aim.py`, damit Umlaute und belegte Dateinamen auf allen Systemen gleich behandelt werden.
 
-Stand 2026-12-28 ruft sie `venv/bin/python3` und `aim.py` aus diesem Repo auf. Änderungen an `aim.py` und `aim_config.json` wirken damit sofort auf den darktable-Export. Inhaltlich entspricht sie der Repo-Kopie, bis auf die echten Pfade und eine kürzere Fehlermeldung beim JSON-Lesen.
+`install.py` erzeugt die produktive Datei aus der Vorlage `darktable/ai_metadata_storage.lua`, setzt die Pfade ein und trägt sie in `luarc` ein. Ist dort schon ein `ai_metadata_storage` eingetragen, ersetzt es die Datei an diesem Ort und sichert die alte als `.bak`. Anleitung: [installation.md](installation.md).
+
+Bei Jannis liegt die produktive Datei unter `~/.config/darktable/lua/cptcapture-lua-scripts/ai_metadata_storage.lua` und wird in `luarc` geladen. Nach Änderungen an der Vorlage überträgt `install.py` sie dorthin.
+
+Stand 2026-12-28 ruft sie `venv/bin/python3` und `aim.py` aus diesem Repo auf. Änderungen an `aim.py` und `aim_config.json` wirken damit sofort auf den darktable-Export. Seit 2026-12-29 ist sie die Fassung mit Zielordner.
 
 ## Bekannte Schwächen
 
